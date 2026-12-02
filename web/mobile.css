@@ -199,3 +199,9 @@ body.m-app button:active:not(:disabled) { transform: scale(.96); }
 .m-plan .m-table-meta, .m-plan .m-table-free { display: none; }
 .m-plan .m-dot { width: 20px; height: 20px; top: 2px; right: 2px; font-size: 10px; }
 @media (min-width: 500px) { .m-table-grid.m-plan { aspect-ratio: 4 / 3; } }
+
+/* 0.31 · Mensaje a cocina */
+.kmsg{display:grid;gap:14px}.kmsg-to{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.kmsg-to .service-choice.active{outline:3px solid var(--accent,#0f7b5a);outline-offset:-3px}
+.kmsg-presets{display:flex;flex-wrap:wrap;gap:8px}.kmsg-presets .button{min-height:44px}
+.kmsg .field input{width:100%;min-height:52px;font-size:18px}

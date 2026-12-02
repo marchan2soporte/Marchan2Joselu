@@ -10,6 +10,7 @@ import configparser
 from pathlib import Path
 
 DEFAULT_PORT = 8790
+VERSION = '0.31'
 TEMPLATE = """; Marchan2 · configuración del servidor (similar a server.cfg de Ágora)
 ; Guarda este archivo y reinicia Marchan2 Servidor para aplicar los cambios.
 
@@ -98,18 +99,77 @@ def session_file(folder):
     return Path(folder) / 'session-servidor.json'
 
 
-def running(folder, timeout=1.0):
-    """Datos del servidor en marcha ({'url','lan_port','pid'}) o None si no responde."""
+def _probe(url, timeout=1.0):
+    """Respuesta de /api/server_ping: dict si responde, {} si es un Marchan2 antiguo sin ping, None si no hay nada."""
     import json
+    import urllib.error
     import urllib.request
     try:
-        info = json.loads(session_file(folder).read_text(encoding='utf-8'))
-        with urllib.request.urlopen(info['url'] + '/api/server_ping', timeout=timeout) as response:
-            if json.loads(response.read()).get('ok'):
-                return info
+        with urllib.request.urlopen(url + '/api/server_ping', timeout=timeout) as response:
+            return json.loads(response.read()) or {}
+    except urllib.error.HTTPError:
+        return {}  # hay un servidor escuchando (versión anterior a 0.29, sin /api/server_ping)
     except Exception:
         return None
-    return None
+
+
+def running(folder, timeout=1.0):
+    """Datos del servidor en marcha ({'url','lan_port','pid','version'}) o None si no responde."""
+    import json
+    try:
+        info = json.loads(session_file(folder).read_text(encoding='utf-8'))
+        data = _probe(info['url'], timeout)
+    except Exception:
+        return None
+    if data is None:
+        return None
+    info['version'] = data.get('version') or ''  # vacío = versión anterior a 0.31
+    if data.get('lan_port'):
+        info['lan_port'] = data['lan_port']
+    return info
+
+
+def stop_running(info, wait=8.0):
+    """Detiene un servidor en marcha (p. ej. de una versión anterior). True si deja de responder."""
+    import re
+    import subprocess
+    import sys
+    import time
+    import urllib.request
+    url = info['url']
+
+    def alive():
+        return _probe(url) is not None
+
+    try:
+        with urllib.request.urlopen(url + '/', timeout=2) as response:
+            token = (re.search(r'marchan-token" content="([^"]+)', response.read().decode('utf-8', 'replace')) or [None, ''])[1]
+        request = urllib.request.Request(url + '/api/server_stop', data=b'{}', method='POST',
+                                         headers={'Content-Type': 'application/json', 'X-Marchan2-Token': token})
+        urllib.request.urlopen(request, timeout=3).close()
+    except Exception:
+        pass
+    end = time.monotonic() + wait
+    while time.monotonic() < end:
+        if not alive():
+            return True
+        time.sleep(0.25)
+    pid = info.get('pid')
+    if pid and sys.platform == 'win32':
+        # Solo si ese proceso es de verdad Marchan2 (o Python en desarrollo): el PID podría ser de otro programa.
+        found = subprocess.run(['tasklist', '/FI', f'PID eq {int(pid)}', '/FO', 'CSV', '/NH'], capture_output=True,
+                               text=True, creationflags=0x08000000).stdout.lower()
+        if 'marchan2' in found or 'python' in found:
+            subprocess.run(['taskkill', '/PID', str(int(pid)), '/F'], capture_output=True, creationflags=0x08000000)
+    elif pid:
+        import os
+        import signal
+        try:
+            os.kill(int(pid), signal.SIGTERM)
+        except OSError:
+            pass
+    time.sleep(1)
+    return not alive()
 
 
 def background_command(folder):
@@ -132,8 +192,10 @@ def start_background(folder, wait=0.0):
     import sys
     import time
     info = running(folder)
-    if info:
+    if info and info.get('version') == VERSION:
         return info
+    if info:
+        stop_running(info)  # servidor de otra versión: se sustituye por este
     ensure(folder)
     command = background_command(folder)
     if not command:

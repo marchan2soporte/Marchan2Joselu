@@ -19,7 +19,7 @@ CATALOG=[
  ('ticket_discount','Dto. ticket','%','ticket_discount'),('merge','Unir cuentas','⊕','ticket_merge'),
  ('clock','Fichar','⏱',''),('comandero','Comandero móvil','📱',''),
  ('repeat_round','Repetir ronda','↻','ticket_add'),('bill_request','Pide la cuenta','🧾','ticket_open'),
- ('sold_out_manage','Agotados','🚫','ticket_add')]
+ ('sold_out_manage','Agotados','🚫','ticket_add'),('kitchen_message','Mensaje a cocina','📣','')]
 DEFAULT={'right':['prepare','march','course','receipt','payments','others'],
          'others':[r[0] for r in CATALOG if r[0] not in ('prepare','march','course','receipt','payments','others')]}
 

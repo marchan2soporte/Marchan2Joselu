@@ -258,3 +258,24 @@ function afterLogin(){if(appMode!=='tpv'||!state||!currentUser||currentUser.role
 /* Si el servidor pide fichar, ofrecer fichar en el momento. */
 const clockPrevApi=api;
 api=async function(action,data){try{return await clockPrevApi(action,data)}catch(e){if(e.clock)setTimeout(()=>{if(!$('#modal').open)afterLogin()},150);throw e}};
+
+/* =====================================================================
+   0.31 · Mensajes del TPV a cocina: aparecen en los monitores con aviso.
+   ===================================================================== */
+function kitchenMessageDialog(){const types=(state.prep_types||[]).filter(t=>t.active!==0&&t.active!==false);let prep='';const o=order();
+  const prefix=o?(o.table_name||(state.tables||[]).find(t=>t.id===o.table_id)?.name||''):'';
+  openModal(modalTitle('Mensaje a cocina','Aparece al momento en los monitores de cocina con aviso sonoro.')+`<div class="kmsg">
+    <div class="kmsg-to"><button class="service-choice active" data-kmsg-to=""><b>📣</b><span>Todos</span></button>${types.map(t=>`<button class="service-choice" data-kmsg-to="${esc(t.name)}" style="--prep:${esc(t.color||'#888')}"><b style="color:var(--prep)">●</b><span>${esc(t.name)}</span></button>`).join('')}</div>
+    <div class="kmsg-presets">${(state.kitchen_presets||[]).map(p=>`<button class="button secondary" data-kmsg-preset="${esc(p)}">${esc(p)}</button>`).join('')}</div>
+    <label class="field">Mensaje<input id="kmsg-text" maxlength="140" autocomplete="off" placeholder="Escribe o elige un mensaje" value="${esc(prefix?prefix+': ':'')}"></label></div>
+    <div class="form-actions"><button class="button secondary" data-close>Cancelar</button><button class="button primary" id="kmsg-send">📣 Enviar a cocina</button></div>`);
+  document.querySelectorAll('[data-kmsg-to]').forEach(b=>b.onclick=()=>{prep=b.dataset.kmsgTo;document.querySelectorAll('[data-kmsg-to]').forEach(x=>x.classList.toggle('active',x===b))});
+  document.querySelectorAll('[data-kmsg-preset]').forEach(b=>b.onclick=()=>{const i=$('#kmsg-text');i.value=(prefix?prefix+': ':'')+b.dataset.kmsgPreset;i.focus()});
+  $('#kmsg-send').onclick=async()=>{const text=$('#kmsg-text').value.trim();if(!text||text===prefix+':'){toast('Escribe el mensaje para cocina.',true);return}
+    try{await api('kitchen_message',{text,prep});closeModal();toast(prep?'Mensaje enviado a '+prep:'Mensaje enviado a cocina')}catch(e){toast(e.message,true)}}}
+const kmsgPrevDisabled=actionDisabled;
+actionDisabled=function(id){if(id==='kitchen_message')return false;return kmsgPrevDisabled(id)};
+const kmsgPrevExec=executeAction;
+executeAction=async function(id){if(id==='kitchen_message'){closeModal();return kitchenMessageDialog()}return kmsgPrevExec(id)};
+const kmsgPrevMenu=mMenuSheet;
+mMenuSheet=function(){kmsgPrevMenu();const sheet=document.querySelector('.m-sheet');if(sheet&&!sheet.querySelector('[data-id="kitchen_message"]'))sheet.insertAdjacentHTML('afterbegin','<button class="m-sheet-btn" data-m="sheet" data-id="kitchen_message"><span>📣</span>Mensaje a cocina</button>')};

@@ -2,6 +2,7 @@
 import argparse
 from urllib.parse import urlparse,parse_qs
 from analytics import dashboard,report,report_catalog
+import updates
 import inventory
 import company
 import series
@@ -64,7 +65,9 @@ def main(default_app='tpv'):
         return
     if args.servidor:
         args.app='tpv';args.no_browser=True;server_config.ensure(folder)
-        if server_config.running(folder):return  # ya hay un servidor en marcha
+        running=server_config.running(folder)
+        if running and running.get('version')==server_config.VERSION:return  # ya hay un servidor en marcha
+        if running:server_config.stop_running(running)  # versión anterior: se sustituye
     elif not args.no_browser and server_config.client_url(folder):
         # Equipo cliente: abre el TPV del servidor indicado en server.cfg, sin base de datos local.
         remote=server_config.client_url(folder)
@@ -126,14 +129,16 @@ def main(default_app='tpv'):
                     return self.reply(200,html.encode(),'text/html; charset=utf-8')
                 if path=='/logo.png':return self.reply(200,(assets/'logo.png').read_bytes(),'image/png')
                 if path=='/api/server_ping' and args.servidor and not self.lan:
-                    return self.reply(200,{'ok':True,'pid':os.getpid(),'lan_port':lan['port']})
+                    return self.reply(200,{'ok':True,'pid':os.getpid(),'lan_port':lan['port'],'version':server_config.VERSION})
                 if path=='/api/server_extra' and args.servidor and not self.lan:
                     return self.reply(200,{'backups':backup.listing(store)[:8],'backup_folder':backup.config(store)['effective_folder'],'license':licencia.status(store)})
+                if path=='/api/server_update' and args.servidor and not self.lan:
+                    return self.reply(200,updates.check(server_config.VERSION))
                 if path=='/servidor' and args.servidor and not self.lan:
                     return self.reply(200,(assets/'servidor.html').read_bytes(),'text/html; charset=utf-8')
                 if path=='/api/server_status' and args.servidor and not self.lan:
                     with store.db() as c:monitors=kitchen.monitors(c)
-                    return self.reply(200,dict(comandero.status(store,lan['port']),monitors=monitors,config=str(server_config.path(folder)),cfg=server_config.read(folder),folder=str(folder)))
+                    return self.reply(200,dict(comandero.status(store,lan['port']),monitors=monitors,version=server_config.VERSION,config=str(server_config.path(folder)),cfg=server_config.read(folder),folder=str(folder)))
                 if path=='/manifest.webmanifest':
                     return self.reply(200,{'name':'Marchan2 Comandero','short_name':'Marchan2','start_url':'/','display':'standalone','background_color':'#0E1A1C','theme_color':'#0E1A1C','icons':[{'src':'/logo.png','sizes':'192x192','type':'image/png'}]},'application/manifest+json')
                 if path=='/cocina':
@@ -151,7 +156,7 @@ def main(default_app='tpv'):
                 if path=='/api/access':
                     users=store.users()
                     if args.app=='admin':users=[u for u in users if u['role']=='admin']
-                    return self.reply(200,dict(app=args.app,users=users,user=self.user(),version='0.30'))
+                    return self.reply(200,dict(app=args.app,users=users,user=self.user(),version=server_config.VERSION))
                 user=self.user()
                 if not user:return self.reply(401,{'error':'Selecciona tu usuario e introduce el PIN.'})
                 if path=='/api/comandero':
@@ -208,7 +213,7 @@ def main(default_app='tpv'):
                     hospitality.extend_state(store,data,user['id'])
                     carta.extend_state(store,data)
                     data['lan']=self.lan
-                    with store.db() as c:data['prep_types']=kitchen.prep_types(c);data['kitchen_monitors']=kitchen.monitors(c)
+                    with store.db() as c:data['prep_types']=kitchen.prep_types(c);data['kitchen_presets']=kitchen.MESSAGE_PRESETS;data['kitchen_monitors']=kitchen.monitors(c)
                     data['server_mode']=server_config.summary(folder)
                     data['lan_allow_pay']=comandero.allow_pay(store) if self.lan else True
                     data['button_layout']=button_layout.read(store)
@@ -265,10 +270,13 @@ def main(default_app='tpv'):
                 size=int(self.headers.get('Content-Length','0'))
                 if size<1 or size>1_000_000:raise ValueError('Petición demasiado grande o vacía.')
                 data=json.loads(self.rfile.read(size));action=self.path.removeprefix('/api/')
-                if action in ('server_open_cfg','server_new_code','server_stop','server_restart','server_backup','server_open_backups','server_license') and args.servidor and not self.lan:
+                if action in ('server_open_cfg','server_new_code','server_stop','server_restart','server_backup','server_open_backups','server_license','server_open_url') and args.servidor and not self.lan:
                     if action=='server_new_code':return self.reply(200,comandero.new_code(store))
                     if action=='server_backup':return self.reply(200,backup.create(store,'manual'))
                     if action=='server_open_backups':os.startfile(backup.config(store)['effective_folder']);return self.reply(200,{'ok':True})
+                    if action=='server_open_url':
+                        if not updates.safe_url(data.get('url')):return self.reply(400,{'error':'Dirección no permitida.'})
+                        webbrowser.open(data['url']);return self.reply(200,{'ok':True})
                     if action=='server_license':
                         try:return self.reply(200,licencia.activate(store,data.get('key','')))
                         except ValueError as error:return self.reply(400,{'error':str(error)})
@@ -305,6 +313,9 @@ def main(default_app='tpv'):
                 if action in kitchen.ADMIN_ACTIONS:
                     if args.app!='admin' or user['role']!='admin':return self.reply(403,{'error':'Solo Administración.'})
                     return self.reply(200,kitchen.mutate(store,action,data,user['id']))
+                if action=='kitchen_message':
+                    if args.app!='tpv':return self.reply(403,{'error':'Los mensajes a cocina se envían desde el TPV.'})
+                    return self.reply(200,kitchen.send_message(store,data.get('text'),data.get('prep'),user['id']))
                 if action=='sold_out':
                     if args.app=='tpv':permissions.require(store,user['id'],'ticket_add')
                     return self.reply(200,kitchen.set_sold_out(store,data.get('product_id'),data.get('sold_out') is True,user['id']))

@@ -58,3 +58,9 @@ button,input,select{font:inherit}button{cursor:pointer;border:0;color:inherit;ba
 .kds-toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,30px);opacity:0;background:#fff;color:#111;padding:12px 18px;border-radius:12px;font-weight:700;transition:.2s;z-index:40}
 .kds-toast.show{opacity:1;transform:translate(-50%,0)}.kds-toast.error{background:#d0533f;color:#fff}
 @media (max-width:700px){.kds-counters{display:none}.ticket{width:100%}.layout-pick{grid-template-columns:1fr}}
+.kds-msgs{grid-column:1/-1;display:grid;gap:8px;width:100%;flex-basis:100%}
+.kds-msg{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;border-radius:16px;background:#d4a72c;color:#1d1405;box-shadow:0 8px 24px #0006;animation:kdsmsg 1s ease 3}
+.kds-msg small{display:block;font-weight:700;opacity:.75}.kds-msg b{font-size:22px;line-height:1.2}.kds-msg button{flex:none;min-height:48px;padding:0 18px;border:0;border-radius:12px;background:#1d1405;color:#f2cf73;font-weight:800;font-size:15px;cursor:pointer}
+.kds-msg.leaving{opacity:.3}
+@keyframes kdsmsg{50%{transform:scale(1.02);background:#f2cf73}}
+.layout-stack .kds-msgs{column-span:all;margin-bottom:14px}

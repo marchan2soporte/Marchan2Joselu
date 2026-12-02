@@ -17,7 +17,7 @@ input{font:inherit;width:100%;padding:12px;border-radius:12px;border:1px solid v
 .row{display:flex;gap:8px;flex-wrap:wrap}.msg{font-size:13px;min-height:18px}.msg.err{color:var(--red)}.msg.ok{color:var(--green)}
 .note{margin-top:14px;padding:12px 14px;border-radius:14px;background:#22a77a14;color:#cfe3dc;font-size:13px;line-height:1.5}
 </style></head><body>
-<div class="top"><div><small>MARCHAN2</small><h1>Servidor<span>.</span></h1></div><div class="actions"><span class="live" id="live"><i></i> Activo</span><button id="restart">↻ Reiniciar servicio</button><button id="stop" class="warn">⏻ Detener</button></div></div>
+<div class="top"><div><small>MARCHAN2</small><h1>Servidor<span>.</span> <small id="ver"></small></h1></div><div class="actions"><span class="live" id="live"><i></i> Activo</span><button id="restart">↻ Reiniciar servicio</button><button id="stop" class="warn">⏻ Detener</button></div></div>
 <div class="grid">
  <section class="card"><h2>Comandero móvil y TPV de otros equipos</h2><div class="url" id="url">…</div><p class="muted">Ábrelo en el navegador del móvil o ponlo en el server.cfg de otros equipos (<code>[cliente] servidor</code>).</p></section>
  <section class="card"><h2>Monitores de cocina</h2><div class="url" id="kds">…</div><ul id="monitors"></ul></section>
@@ -25,6 +25,7 @@ input{font:inherit;width:100%;padding:12px;border-radius:12px;border:1px solid v
  <section class="card"><h2>Dispositivos emparejados</h2><ul id="devices"></ul></section>
  <section class="card"><h2>Copias de seguridad</h2><ul id="backups"></ul><div class="row"><button class="primary" id="backup">💾 Crear copia ahora</button><button id="openbackups">Abrir carpeta</button></div><p class="muted" id="backupfolder"></p><p class="msg" id="backupmsg"></p></section>
  <section class="card"><h2>Licencia</h2><div><span class="pill" id="licstate">…</span></div><p class="muted" id="licmsg"></p><div id="licform"><input id="lickey" placeholder="Pega aquí el código de licencia (M2L1.…)" autocomplete="off"><div class="row" style="margin-top:8px"><button class="primary" id="licgo">Activar licencia</button></div><p class="msg" id="licresult"></p></div></section>
+ <section class="card"><h2>Actualizaciones</h2><p id="upd" class="muted">Versión instalada: …</p><div class="row"><button class="primary" id="updcheck">🔎 Buscar actualizaciones</button><button id="updopen" hidden>Abrir página de descarga</button></div></section>
  <section class="card"><h2>Configuración</h2><p class="muted" id="cfg"></p><div class="row"><button id="opencfg">Abrir server.cfg</button></div><p class="muted">Tras editar server.cfg pulsa «Reiniciar servicio».</p></section>
 </div>
 <div class="note">El servidor funciona en segundo plano y tiene su icono junto a la hora: puedes cerrar esta ventana. Se pone en marcha solo al abrir el TPV o la Administración en este equipo. Reserva una IP fija para este equipo en el router para que la dirección no cambie.</div>
@@ -35,7 +36,7 @@ let TOKEN='';fetch('/').then(r=>r.text()).then(t=>{TOKEN=(t.match(/marchan-token
 async function post(a,body={}){const r=await fetch('/api/'+a,{method:'POST',headers:{'Content-Type':'application/json','X-Marchan2-Token':TOKEN},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'No se pudo completar.');return d}
 const LIC={sin_sistema:['prep','EN PREPARACIÓN'],sin_licencia:['bad','SIN LICENCIA'],no_valida:['bad','NO VÁLIDA'],caducada:['bad','CADUCADA'],activa:['ok','ACTIVA']};
 async function load(){try{const r=await fetch('/api/server_status').then(r=>r.json());const x=await fetch('/api/server_extra').then(r=>r.json());
- $('url').textContent=r.url;$('kds').textContent=r.url+'/cocina';$('code').textContent=(r.code||'').replace(/(\d{3})(\d{3})/,'$1 $2');
+ $('url').textContent=r.url;$('ver').textContent=r.version?'v'+r.version:'';if(!UPD)$('upd').textContent='Versión instalada: '+(r.version||'?');$('kds').textContent=r.url+'/cocina';$('code').textContent=(r.code||'').replace(/(\d{3})(\d{3})/,'$1 $2');
  $('live').className='live'+(r.running?'':' off');$('live').innerHTML=r.running?'<i></i> Activo':'<i></i> Puerto ocupado';
  $('devices').innerHTML=r.devices.filter(d=>!d.revoked).map(d=>`<li><b>📱 ${esc(d.name)}</b><small>${esc((d.last_seen||d.created).replace('T',' ').slice(0,16))}</small></li>`).join('')||'<li class="muted">Ninguno todavía</li>';
  $('monitors').innerHTML=r.monitors.map(m=>`<li><b>🖥 ${esc(m.name)}</b><small>${esc(m.prep_types.join(', '))}</small></li>`).join('');
@@ -50,5 +51,11 @@ $('restart').onclick=async()=>{if(!confirm('¿Reiniciar el servicio? Los móvile
 $('newcode').onclick=async()=>{await post('server_new_code');load()};$('opencfg').onclick=()=>post('server_open_cfg');$('openbackups').onclick=()=>post('server_open_backups');
 $('backup').onclick=async()=>{$('backupmsg').className='msg';$('backupmsg').textContent='Creando copia…';try{const r=await post('server_backup');$('backupmsg').className='msg ok';$('backupmsg').textContent='Copia creada: '+r.name;load()}catch(e){$('backupmsg').className='msg err';$('backupmsg').textContent=e.message}};
 $('licgo').onclick=async()=>{try{await post('server_license',{key:$('lickey').value});$('licresult').className='msg ok';$('licresult').textContent='Licencia activada';$('lickey').value='';load()}catch(e){$('licresult').className='msg err';$('licresult').textContent=e.message}};
+let UPD=null;
+$('updcheck').onclick=async()=>{$('upd').className='msg';$('upd').textContent='Consultando…';try{UPD=await fetch('/api/server_update').then(r=>r.json());
+ if(UPD.error){$('upd').className='msg err';$('upd').textContent=UPD.error;UPD=null;return}
+ $('upd').className='msg '+(UPD.newer?'err':'ok');$('upd').innerHTML=UPD.newer?`Hay una versión nueva: <b>v${esc(UPD.latest)}</b> (tienes v${esc(UPD.current)}). Descárgala, cierra Marchan2 y descomprímela en una carpeta nueva.`:`Tienes la última versión (v${esc(UPD.current)}).`;$('updopen').hidden=!UPD.newer}
+ catch(e){$('upd').className='msg err';$('upd').textContent='No se pudo consultar.';UPD=null}};
+$('updopen').onclick=()=>UPD&&post('server_open_url',{url:UPD.url}).catch(e=>alert(e.message));
 load();setInterval(load,5000);
 </script></body></html>

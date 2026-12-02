@@ -44,13 +44,15 @@ function render(){const m=data.monitor;document.title='Cocina · '+m.name;$('#kd
   $('#kds-orders').textContent=data.orders.length;$('#kds-items').textContent=items;$('#kds-avg').textContent=clock(avg);
   const board=$('#kds-board');board.className='kds-board layout-'+m.layout;
   const orders=m.layout==='stack'?[...data.orders].reverse():data.orders;
-  board.innerHTML=orders.length?orders.map(o=>card(o,m)).join(''):`<div class="kds-empty"><b>Todo al día</b><span>Las comandas nuevas aparecerán aquí.</span></div>`;
+  const msgs=(data.messages||[]).map(x=>`<article class="kds-msg" data-msg="${x.id}"><div><small>📣 ${esc(x.user_name||'TPV')} · ${esc((x.created_at||'').slice(11,16))}${x.prep?' · '+esc(x.prep):''}</small><b>${esc(x.text)}</b></div><button data-msg-done="${x.id}">✓ VISTO</button></article>`).join('');
+  board.innerHTML=(msgs?`<div class="kds-msgs">${msgs}</div>`:'')+(orders.length?orders.map(o=>card(o,m)).join(''):`<div class="kds-empty"><b>Todo al día</b><span>Las comandas nuevas aparecerán aquí.</span></div>`);
+  board.querySelectorAll('[data-msg-done]').forEach(b=>b.onclick=()=>act('message_done',{message_id:Number(b.dataset.msgDone)},b.closest('.kds-msg')));
   board.querySelectorAll('[data-ready]').forEach(b=>b.onclick=()=>act('ready',{order_id:Number(b.dataset.ready)},b.closest('.ticket')));
   board.querySelectorAll('[data-line]').forEach(b=>b.onclick=()=>{b.classList.add('done');act('line_ready',{line_id:Number(b.dataset.line)})})}
 async function act(action,body,el){if(el)el.classList.add('leaving');try{await api('kds/'+action,{monitor_id:monitorId,...body});setTimeout(load,el?250:0)}catch(e){el?.classList.remove('leaving');toast(e.message,true)}}
 async function load(){clearTimeout(pollTimer);if(!monitorId)return chooseMonitor();
   try{data=await api('kds/board?monitor='+monitorId)}catch(e){if(e.pair)return pairScreen();if(/monitor/i.test(e.message)){monitorId=0;return chooseMonitor()}toast(e.message,true);pollTimer=setTimeout(load,5000);return}
-  const ids=new Set(data.orders.map(o=>o.id));if(seen&&[...ids].some(id=>!seen.has(id)))play(data.monitor.sound,data.monitor.volume);seen=ids;
+  const ids=new Set([...data.orders.map(o=>o.id),...(data.messages||[]).map(x=>'m'+x.id)]);if(seen&&[...ids].some(id=>!seen.has(id)))play(data.monitor.sound,data.monitor.volume);seen=ids;
   render();pollTimer=setTimeout(load,4000)}
 clockTimer=setInterval(()=>{$('#kds-clock').textContent=new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});if(!data)return;const m=data.monitor;
   document.querySelectorAll('.t-timer').forEach(t=>{const s=secs(t.dataset.since);t.textContent=clock(s);const card=t.closest('.ticket');card.classList.toggle('warn',s>=m.warn_minutes*60&&s<m.late_minutes*60);card.classList.toggle('late',s>=m.late_minutes*60)})},1000);

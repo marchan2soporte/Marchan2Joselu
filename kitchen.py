@@ -37,6 +37,9 @@ def initialize(store):
         if not c.execute('SELECT 1 FROM kitchen_monitors').fetchone():
             c.execute("INSERT INTO kitchen_monitors(name,prep_types) VALUES('COCINA','[\"COCINA\"]')")
             c.execute("INSERT INTO kitchen_monitors(name,prep_types) VALUES('BARRA','[\"BARRA\"]')")
+        c.execute('''CREATE TABLE IF NOT EXISTS kitchen_messages(
+            id INTEGER PRIMARY KEY, text TEXT NOT NULL, prep TEXT, created_by INTEGER, created_at TEXT NOT NULL,
+            done_at TEXT, done_by TEXT)''')
         if 'sold_out' not in {r['name'] for r in c.execute('PRAGMA table_info(products)')}:
             c.execute('ALTER TABLE products ADD COLUMN sold_out INTEGER NOT NULL DEFAULT 0')
 
@@ -172,8 +175,12 @@ def board(store, monitor_id):
         recent = [dict(r) for r in c.execute(f'''SELECT l.order_id, COALESCE(t.name,o.source_label,'VENTA DIRECTA') table_name, MAX(l.ready_at) ready_at, COUNT(*) n
             FROM lines l JOIN orders o ON o.id=l.order_id LEFT JOIN tables t ON t.id=o.table_id
             WHERE l.kitchen='ready' AND l.ready_at>=? AND l.prep IN ({marks}) GROUP BY l.order_id ORDER BY ready_at DESC LIMIT 8''', [since, *types])]
+        cutoff = (datetime.now() - timedelta(hours=3)).isoformat(timespec='seconds')
+        messages = [dict(r) for r in c.execute(f'''SELECT m.id, m.text, m.prep, m.created_at, COALESCE(u.name,'') user_name
+            FROM kitchen_messages m LEFT JOIN users u ON u.id=m.created_by
+            WHERE m.done_at IS NULL AND m.created_at>=? AND (m.prep IS NULL OR m.prep IN ({marks})) ORDER BY m.id''', [cutoff, *types])]
         colors = {r['name']: r['color'] for r in c.execute('SELECT name,color FROM prep_types')}
-    return {'monitor': m, 'orders': sorted(orders.values(), key=lambda o: o['since'] or ''), 'recent': recent, 'colors': colors, 'now': NOW()}
+    return {'monitor': m, 'orders': sorted(orders.values(), key=lambda o: o['since'] or ''), 'recent': recent, 'messages': messages, 'colors': colors, 'now': NOW()}
 
 
 def kds_action(store, action, data):
@@ -190,6 +197,9 @@ def kds_action(store, action, data):
             since = (datetime.now() - timedelta(minutes=15)).isoformat(timespec='seconds')
             n = c.execute(f"UPDATE lines SET kitchen='pending', ready_at=NULL WHERE order_id=? AND kitchen='ready' AND ready_at>=? AND prep IN ({marks})",
                           [int(data['order_id']), since, *types]).rowcount
+        elif action == 'message_done':
+            n = c.execute(f"UPDATE kitchen_messages SET done_at=?, done_by=? WHERE id=? AND done_at IS NULL AND (prep IS NULL OR prep IN ({marks}))",
+                          [NOW(), m['name'], int(data['message_id']), *types]).rowcount
         elif action == 'settings':
             allowed = {k: data[k] for k in ('layout', 'volume', 'sound') if k in data}
             return save_monitor(c, dict(allowed, id=m['id']))
@@ -207,3 +217,24 @@ def set_sold_out(store, product_id, sold_out, actor):
         c.execute('UPDATE products SET sold_out=? WHERE id=?', (1 if sold_out else 0, int(product_id)))
         store.audit(c, actor, 'sold_out')
     return {'ok': True}
+
+
+# ---------- Mensajes del TPV a cocina ----------
+MESSAGE_PRESETS = ['¡Marchando ya!', 'Prisa, por favor', 'Mesa esperando', 'Sin prisa', 'Cambio en la comanda', 'Alergia: avisar al camarero', 'Falta producto', 'Recoger platos']
+
+
+def send_message(store, text, prep, actor):
+    text = ' '.join(str(text or '').split())
+    if not text:
+        raise ValueError('Escribe el mensaje para cocina.')
+    if len(text) > 140:
+        raise ValueError('El mensaje no puede pasar de 140 caracteres.')
+    with store.db() as c:
+        c.execute('BEGIN IMMEDIATE')
+        prep = str(prep).strip().upper() if prep else None
+        if prep and prep not in prep_names(c):
+            raise ValueError('Ese tipo de preparación no existe.')
+        cur = c.execute('INSERT INTO kitchen_messages(text,prep,created_by,created_at) VALUES(?,?,?,?)', (text, prep, actor, NOW()))
+        c.execute("DELETE FROM kitchen_messages WHERE created_at<?", ((datetime.now() - timedelta(days=7)).isoformat(timespec='seconds'),))
+        store.audit(c, actor, 'kitchen_message')
+    return {'id': cur.lastrowid}

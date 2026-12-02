@@ -1,5 +1,11 @@
 # Cambios de Marchan2
 
+## 0.31
+- Comprobación de versión del servidor en segundo plano: un servidor anterior (incluso 0.28, sin /api/server_ping) se detiene y se sustituye.
+- Ventana del servidor con versión y «Buscar actualizaciones» (GitHub releases).
+- Mensajes del TPV a los monitores de cocina, por tipo de preparación, con aviso sonoro y «Visto».
+- 120 pruebas Python.
+
 ## 0.30
 - Acceso con tarjetas de usuario y PIN en ventana emergente; teclado físico para PIN y búsqueda; atajos F2-F8; bloqueo por inactividad.
 - Fichaje obligatorio para comandar (no administradores), menú de usuario y fichajes en Administración → Usuarios.
