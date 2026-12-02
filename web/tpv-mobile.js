@@ -218,3 +218,43 @@ mAction=async function(b){if(b.dataset.m==='tables-mode'){mTablesMode=b.dataset.
   if(b.dataset.m==='kitchen'||b.dataset.m==='soldout')return soldOutDialog();
   return k028PrevMAction(b)};
 mMenuSheet=function(){mSheet(currentUser.name,[['sold_out_manage','🚫','Productos agotados'],['nav:customers','👥','Clientes'],['clock','⏱',state.clock?.working?'Fichar salida':'Fichar entrada'],['theme','🌓','Tema claro / oscuro'],['switch_user','↪','Cambiar de usuario']])};
+
+/* =====================================================================
+   0.30 · Teclado físico, atajos, gestión de usuario y fichaje obligatorio
+   ===================================================================== */
+const typingInField=()=>{const a=document.activeElement;return a&&(['INPUT','TEXTAREA','SELECT'].includes(a.tagName)||a.isContentEditable)};
+document.addEventListener('keydown',e=>{if(e.ctrlKey||e.altKey||e.metaKey)return;
+  if(!state||!currentUser||$('#modal').open)return;
+  const keys={F2:'payments',F3:'prepare',F6:'bill_request',F7:'repeat_round'};
+  if(view==='pos'&&keys[e.key]){e.preventDefault();executeAction(keys[e.key]);return}
+  if(e.key==='F4'||(e.key==='/'&&!typingInField())){const s=$('#search')||$('#m-search');if(s){e.preventDefault();s.focus();s.select()}return}
+  if(e.key==='F8'){e.preventDefault();go('tables');return}
+  if(view==='pos'&&!typingInField()&&e.key.length===1&&/[\p{L}\p{N} ]/u.test(e.key)){const s=$('#search')||$('#m-search');if(s){e.preventDefault();s.focus();s.value+=e.key;s.dispatchEvent(new Event('input',{bubbles:true}))}}});
+
+/* ---------- Bloqueo automático por inactividad (TPV del ordenador) ---------- */
+const autolockMinutes=()=>{try{return Number(localStorage.getItem('marchan-autolock')??'10')}catch(e){return 10}};
+let lastActivity=Date.now();['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{lastActivity=Date.now()},{passive:true}));
+setInterval(async()=>{const m=autolockMinutes();if(!m||lanMode||isPhone()||!currentUser||Date.now()-lastActivity<m*60000)return;
+  if(pendingCount)return;lastActivity=Date.now();try{await api('logout',{})}catch(e){}session='';SESS.removeItem('marchan-session');closeModal();await boot();toast('Pantalla bloqueada por inactividad.')},20000);
+
+/* ---------- Gestión de usuario: fichaje, cambio de usuario y bloqueo ---------- */
+function userMenu(){const c=state.clock||{},working=c.working,admin=currentUser.role==='admin';
+  const since=c.since?new Date(c.since).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):'';
+  openModal(modalTitle(currentUser.name,admin?'Administrador':'Equipo')+`<div class="user-panel"><div class="clock-state ${working?'on':''}"><b>${working?'● En turno':'○ Fuera de turno'}</b><span>${working?'Desde las '+since:(admin?'Los administradores pueden comandar sin fichar.':'Ficha la entrada para poder comandar.')}</span></div>
+    <button class="button ${working?'danger':'primary'} big-action" id="um-clock">${working?'⏹ Fichar salida':'▶ Fichar entrada'}</button>
+    <div class="user-panel-grid"><button class="service-choice" id="um-switch"><b>↪</b><span>Cambiar de usuario</span></button>${!lanMode&&!isPhone()?`<button class="service-choice" id="um-lock"><b>🔒</b><span>Bloqueo automático</span><small>${autolockMinutes()?autolockMinutes()+' min sin uso':'Desactivado'}</small></button>`:''}</div>
+    <p class="form-note">Atajos de teclado: F2 cobrar · F3 enviar a cocina · F4 buscar · F6 pide la cuenta · F7 repetir ronda · F8 mesas. En la venta puedes empezar a escribir para buscar.</p></div>`);
+  $('#um-clock').onclick=async()=>{const r=await change('clock',{kind:working?'out':'in'},working?'Salida registrada':'Entrada registrada');if(r)closeModal()};
+  $('#um-switch').onclick=async()=>{closeModal();await pendingChain;await api('logout',{});session='';SESS.removeItem('marchan-session');await boot()};
+  $('#um-lock')&&($('#um-lock').onclick=()=>{const opts=[0,5,10,30];const next=opts[(opts.indexOf(autolockMinutes())+1)%opts.length];try{localStorage.setItem('marchan-autolock',String(next))}catch(e){}userMenu()})}
+$('#user-switch').onclick=()=>{if(state&&currentUser)userMenu()};
+const umPrevRender=render;
+render=function(){umPrevRender();const b=$('#user-switch');if(b&&state&&currentUser){b.classList.toggle('working',!!state.clock?.working);b.innerHTML=`${svg('users')} ${esc(currentUser.name)} <small>${state.clock?.working?'EN TURNO':currentUser.role==='admin'?'MENÚ':'FICHAR'}</small>`}
+  $('#clock-in')?.remove()};
+function afterLogin(){if(appMode!=='tpv'||!state||!currentUser||currentUser.role==='admin'||state.clock?.working)return;
+  openModal(modalTitle('Ficha tu entrada','Para comandar tienes que estar en turno.')+`<div class="user-panel"><button class="button primary big-action" id="al-clock">▶ Fichar entrada ahora</button></div><div class="form-actions"><button class="button secondary" data-close>Ahora no</button></div>`);
+  $('#al-clock').onclick=async()=>{const r=await change('clock',{kind:'in'},'Entrada registrada. ¡Buen servicio!');if(r)closeModal()}}
+
+/* Si el servidor pide fichar, ofrecer fichar en el momento. */
+const clockPrevApi=api;
+api=async function(action,data){try{return await clockPrevApi(action,data)}catch(e){if(e.clock)setTimeout(()=>{if(!$('#modal').open)afterLogin()},150);throw e}};

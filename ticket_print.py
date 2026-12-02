@@ -106,6 +106,55 @@ def to_text(doc, width=None):
 
 
 # ---------- PNG mínimo (logotipos) ----------
+def decode_image(data_url):
+    """PNG o JPEG (con Pillow) → (ancho, alto, filas de luminancia 0-255) o None."""
+    try:
+        import io
+        from PIL import Image
+        kind, _, encoded = str(data_url).partition(';base64,')
+        if kind not in ('data:image/png', 'data:image/jpeg'):
+            return None
+        img = Image.open(io.BytesIO(base64.b64decode(encoded)))
+        img.load()
+        if img.mode in ('RGBA', 'LA', 'P'):
+            img = img.convert('RGBA')
+            white = Image.new('RGBA', img.size, (255, 255, 255, 255))
+            white.alpha_composite(img)
+            img = white
+        gray = img.convert('L')
+        w, h = gray.size
+        if w * h > 4_000_000:
+            return None
+        data = gray.tobytes()
+        return w, h, [bytearray(data[y * w:(y + 1) * w]) for y in range(h)]
+    except Exception:
+        return decode_png(data_url)
+
+
+def dither(image):
+    """Tramado Floyd-Steinberg a blanco y negro (mejor resultado en térmicas)."""
+    w, h, rows = image
+    err = [[float(v) for v in row] for row in rows]
+    out = []
+    for y in range(h):
+        line = bytearray(w)
+        for x in range(w):
+            old = err[y][x]
+            new = 0 if old < 128 else 255
+            line[x] = new
+            e = old - new
+            if x + 1 < w:
+                err[y][x + 1] += e * 7 / 16
+            if y + 1 < h:
+                if x > 0:
+                    err[y + 1][x - 1] += e * 3 / 16
+                err[y + 1][x] += e * 5 / 16
+                if x + 1 < w:
+                    err[y + 1][x + 1] += e / 16
+        out.append(line)
+    return w, h, out
+
+
 def decode_png(data_url):
     """Devuelve (ancho, alto, filas de luminancia 0-255) o None si no es un PNG soportado."""
     try:
@@ -191,10 +240,10 @@ def escpos(doc, columns, feed_lines=4, cut_mode='none'):
     style = None
     for b in doc['blocks']:
         if b['t'] == 'image':
-            img = decode_png(b['data'])
+            img = decode_image(b['data'])
             if not img:
                 continue
-            w, h, rows = _scaled(img, int(dots * .6))
+            w, h, rows = dither(_scaled(img, int(dots * .6)))
             bw = (w + 7) // 8
             raster = bytearray()
             for row in rows:
@@ -292,7 +341,7 @@ def _draw(gdi, hdc, doc, page_w, page_h, dpi, new_page=None):
     try:
         for b in doc['blocks']:
             if b['t'] == 'image':
-                img = decode_png(b['data'])
+                img = decode_image(b['data'])
                 if not img:
                     continue
                 target_w = int(cw * width * .55)

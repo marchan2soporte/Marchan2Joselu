@@ -737,3 +737,42 @@ dialog:has(#tendered) .modal-title { margin-bottom: 0; }
 .soldout-row span { display: grid; } .soldout-row small { color: var(--green); font-weight: 700; }
 .soldout-row.off small { color: var(--danger); }
 .soldout-row input { width: 26px; height: 26px; min-height: 0; accent-color: #d0533f; }
+
+/* =====================================================================
+   0.30 · Acceso con PIN en ventana, gestión de usuario y fichaje
+   ===================================================================== */
+.login2 { max-width: 1100px; margin: 8px auto 0; display: grid; gap: 22px; }
+.login2-head h2 { font-size: 34px; font-weight: 800; letter-spacing: -1px; margin: 6px 0 4px; }
+.login2-head p { color: var(--muted); font-size: 15px; }
+.login2-users { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+.login2-users .login-user { width: auto !important; min-height: 170px !important; border-radius: 22px; font-size: 16px; }
+.login2-users .login-user > span { width: 64px !important; height: 64px !important; font-size: 22px !important; }
+.login2-users .login-user strong { font-size: 18px; }
+.login2-users .login-user:hover { border-color: var(--green); }
+dialog.pin-modal { width: 420px; }
+.pin-form { display: grid; gap: 8px; }
+.pin-form #login-pin { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+.pin-dots { display: flex; justify-content: center; gap: 14px; padding: 10px 0 6px; }
+.pin-dots i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface-2); transition: background .12s, transform .12s; }
+.pin-dots i.on { background: var(--green); border-color: var(--green); transform: scale(1.1); }
+.pin-form .number-pad button { min-height: 64px; font-size: 26px; }
+.pin-form .form-actions .button { flex: 1; min-height: 54px; }
+.shake { animation: shake .35s; }
+@keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+.user-switch.working { border-color: color-mix(in srgb, var(--green) 50%, var(--line)); background: color-mix(in srgb, var(--green) 10%, var(--surface)); }
+.user-switch.working small { color: var(--green); }
+.user-panel { display: grid; gap: 12px; }
+.clock-state { display: grid; gap: 2px; padding: 14px 16px; border-radius: 16px; background: var(--surface-2); }
+.clock-state b { font-size: 17px; } .clock-state span { color: var(--muted); font-size: 13px; }
+.clock-state.on { background: color-mix(in srgb, var(--green) 12%, var(--surface)); } .clock-state.on b { color: var(--green); }
+.big-action { min-height: 64px !important; font-size: 18px !important; width: 100%; }
+.user-panel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.user-panel-grid .service-choice small { color: var(--muted); font-size: 12px; font-weight: 600; }
+.clock-admin { margin-top: 18px; padding: 18px; }
+@media (max-width: 760px) {
+  .login2-head h2 { font-size: 26px; }
+  .login2-users { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .login2-users .login-user { min-height: 120px !important; }
+  .login2-users .login-user > span { width: 48px !important; height: 48px !important; font-size: 17px !important; }
+  dialog.pin-modal { width: 100vw; }
+}

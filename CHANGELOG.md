@@ -1,5 +1,12 @@
 # Cambios de Marchan2
 
+## 0.30
+- Acceso con tarjetas de usuario y PIN en ventana emergente; teclado físico para PIN y búsqueda; atajos F2-F8; bloqueo por inactividad.
+- Fichaje obligatorio para comandar (no administradores), menú de usuario y fichajes en Administración → Usuarios.
+- Logotipos JPEG y PNG con Pillow y tramado Floyd-Steinberg.
+- Servidor: copias de seguridad, reinicio del servicio y licencias (Ed25519, sin activar) desde la ventana y el icono.
+- 116 pruebas Python.
+
 ## 0.29
 - Icono de Marchan2 Servidor en el área de notificación (pystray): estado, server.cfg y detener.
 - Corregida la capa del monitor de cocina que bloqueaba la pantalla ([hidden] sobrescrito por CSS); regla global [hidden] en la app.

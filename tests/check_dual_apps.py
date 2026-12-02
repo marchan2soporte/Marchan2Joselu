@@ -20,7 +20,7 @@ parser=argparse.ArgumentParser();parser.add_argument('--frozen',action='store_tr
 class Client:
     def __init__(self,app,folder):
         name='Marchan2_TPV.exe' if app=='tpv' else 'Marchan2_Administracion.exe'
-        command=[str(root/'dist/Marchan2_v0.29'/name)] if args.frozen else [sys.executable,str(root/(app+'.py'))]
+        command=[str(root/'dist/Marchan2_v0.30'/name)] if args.frozen else [sys.executable,str(root/(app+'.py'))]
         (folder/f'session-{app}.json').unlink(missing_ok=True)
         self.proc=subprocess.Popen(command+['--data',str(folder),'--no-browser'],creationflags=subprocess.CREATE_NO_WINDOW)
         self.session='';self.token='';self.url=''
@@ -125,6 +125,8 @@ try:
           ana=next(u for u in admin.request('state')['users'] if u['name']=='ANA QA')
           admin.request('login',{'user_id':ana['id'],'pin':'4567'},status=400)
           tpv.login(ana['id'],'4567')
+          tpv.request('open',{'direct':True},status=403)  # sin fichar no se comanda
+          tpv.request('clock',{'kind':'in'})
           tpv.request('open',{'direct':True},status=400)
           tpv.request('cash_open',{'opening':'100','request_id':'initial-cash-opening'})
           admin.request('cash_open',{'opening':'100','request_id':'blocked-cash-opening'},status=403)

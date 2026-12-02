@@ -1,4 +1,4 @@
-# Marchan2 0.29 — JoseluIA
+# Marchan2 0.30 — JoseluIA
 
 Copia de desarrollo **Marchan2Joselu**, creada el 26/10/2026 a partir de [Marchan2Pedro](https://github.com/marchan2soporte/Marchan2Pedro) en la base 0.21. Conserva el historial original; los cambios de esta copia se publican en Marchan2Joselu. Consulta [BASE_PEDRO.md](BASE_PEDRO.md) para el resumen de la revisión.
 
@@ -10,6 +10,17 @@ En Administración → Puntos de venta puedes configurar varios puestos y activa
 En Plantillas de ticket, la vista previa usa el mismo formato que «Ver cuenta». Marca «Asignar este diseño al TPV activo al guardar» para aplicarlo al puesto en uso; una asignación directa del puesto prevalece sobre la plantilla predeterminada. En Puntos de venta → Impresoras puedes asignar colas de Windows al ticket de prueba y al informe Z, elegir impresión manual o automática del ticket y crear rutas de cocina por BARRA/COCINA y centro. Para una impresora Concod con controlador «Generic / Text Only», elige «Texto RAW» en el ticket, el Z y las rutas de cocina. El papel de 80 mm admite inicialmente 48 columnas; puedes ajustar columnas, líneas de avance y corte por destino. Prueba primero «Sin corte» y después «Corte parcial» solo si el equipo dispone de cortador ESC/POS compatible. El modo «Automático» intenta reconocer ese controlador. «Imprimir prueba» permite elegir RAW y envía una hoja real. Los trabajos fallidos aparecen para reintentarlos; comprueba la entrega con la impresora física.
 Para probar dispositivos, guarda y activa el perfil. «Comprobar red» verifica la conexión TCP de la IP local y el puerto indicados sin imprimir; «Ver puertos COM» y «Leer balanza» prueban la lectura serie a la velocidad configurada. Los informes X/Z de jornada se abren desde Caja y jornada; usan el destino de impresión de Z del puesto. El antiguo resumen de prueba por fecha se conserva como compatibilidad interna, separado de los cierres nuevos.
 Windows 10/11 de 64 bits con Microsoft Edge WebView2 (incluido en Windows 11 y en Windows 10 actualizado); no requiere instalar Python ni conexión a Internet. Si WebView2 no está disponible, la aplicación se abre en el navegador como antes.
+
+## Novedades 0.30 · acceso, teclado, fichaje y gestión del servidor
+
+- **Nueva pantalla de acceso**: los usuarios arriba, en tarjetas grandes; al tocar uno se abre una ventana para el PIN con teclado en pantalla y puntos de progreso.
+- **Teclado del ordenador**: el PIN y los buscadores funcionan con el teclado físico, también en pantallas táctiles (allí no se abre el teclado del sistema). En la venta puedes empezar a escribir para buscar un producto.
+- **Atajos**: F2 cobrar, F3 enviar a cocina, F4 o «/» buscar, F6 pide la cuenta, F7 repetir ronda, F8 mesas.
+- **Gestión de usuario y fichaje**: toca tu nombre (arriba a la derecha) para fichar entrada o salida, cambiar de usuario o elegir el bloqueo automático. **Quien no es administrador tiene que fichar para comandar** (abrir mesa, añadir, enviar o marchar). Al entrar sin fichar se ofrece fichar. En Administración → Usuarios se ve quién está en turno y se puede corregir un fichaje.
+- **Bloqueo automático** del TPV del ordenador tras 10 minutos sin uso (5, 10, 30 o desactivado en el menú del usuario).
+- **Logotipos en los tickets**: ahora también JPEG (antes solo PNG), con tramado para impresoras térmicas.
+- **Gestión desde el servidor** (ventana de estado y menú del icono junto a la hora): crear copias de seguridad, abrir su carpeta, **reiniciar el servicio** y la sección de **licencia**.
+- **Licencias (preparación)**: base para la suscripción mensual y las demos con códigos firmados digitalmente (Ed25519) que no se pueden falsificar, y herramienta del fabricante `herramientas/licencias.py`. **Aún no se activa ni bloquea nada**: hasta configurar la clave del fabricante, Marchan2 funciona sin restricciones.
 
 ## Novedades 0.29 · icono del servidor y monitor de cocina
 
@@ -158,7 +169,7 @@ Para copiar los datos, cierra ambas aplicaciones y copia toda la carpeta de dato
 TicketBAI está solicitado y pendiente; NO se ha implementado firma, envío, registro ni homologación. Tampoco está lista la facturación comercial ni los documentos fiscales. Los tickets siguen siendo de demostración/no fiscales.
 
 ## Validación
-112 pruebas automatizadas y 4 pruebas de calculadora, más pruebas de ambos ejecutables: sesiones, permisos, datos compartidos, informes, proveedores, recepciones, valoración, ventas, pagos parciales y reinicio.
+116 pruebas automatizadas y 4 pruebas de calculadora, más pruebas de ambos ejecutables: sesiones, permisos, datos compartidos, informes, proveedores, recepciones, valoración, ventas, pagos parciales y reinicio.
 Fuentes: Python, SQLite, pywebview y HTML/CSS/JS locales. El diseño está en web/theme.css (variables de color, modo oscuro y pantalla de venta).
 Dependencias: python -m pip install -r requirements.txt
 Ejecutar: python tpv.py / python admin.py (añade --browser para usar el navegador o --fullscreen para pantalla completa)

@@ -1,12 +1,12 @@
 {
-  "version": "0.29",
+  "version": "0.30",
   "name": "Marchan2",
   "repository": "https://github.com/marchan2soporte/Marchan2Joselu",
-  "portable_directory": "Marchan2_v0.29",
-  "portable_filename": "Marchan2_v0.29_Windows.zip",
+  "portable_directory": "Marchan2_v0.30",
+  "portable_filename": "Marchan2_v0.30_Windows.zip",
   "python": "3.14",
   "validation": {
-    "unit_tests": 112,
+    "unit_tests": 116,
     "source_integration": "passed",
     "frozen_integration": "passed",
     "javascript_tests": 4

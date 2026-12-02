@@ -20,7 +20,7 @@ def viewer_command(folder):
     return [str(pythonw if pythonw.exists() else exe), str(Path(__file__).with_name('servidor.py')), '--data', str(folder)]
 
 
-def run(folder, icon_path, label, cfg_path, stop_server, server_thread):
+def run(folder, icon_path, label, cfg_path, stop_server, server_thread, backup_now=None, restart=None):
     """Muestra el icono y bloquea hasta que el servidor se detiene. False si no hay bandeja disponible."""
     try:
         import pystray
@@ -49,13 +49,28 @@ def run(folder, icon_path, label, cfg_path, stop_server, server_thread):
         stop_server()
         icon.stop()
 
-    menu = pystray.Menu(
-        pystray.MenuItem(lambda item: 'Marchan2 Servidor · ' + label(), None, enabled=False),
-        pystray.Menu.SEPARATOR,
-        pystray.MenuItem('Abrir estado del servidor', open_status, default=True),
-        pystray.MenuItem('Abrir server.cfg', open_cfg),
-        pystray.Menu.SEPARATOR,
-        pystray.MenuItem('Detener servidor', stop))
+    def do_backup(icon, item=None):
+        try:
+            name = backup_now()['name']
+            icon.notify('Copia creada: ' + name, 'Marchan2 Servidor')
+        except Exception as error:
+            icon.notify('No se pudo crear la copia: ' + str(error), 'Marchan2 Servidor')
+
+    def do_restart(icon, item=None):
+        restart()
+        icon.stop()
+
+    items = [pystray.MenuItem(lambda item: 'Marchan2 Servidor · ' + label(), None, enabled=False),
+             pystray.Menu.SEPARATOR,
+             pystray.MenuItem('Abrir estado del servidor', open_status, default=True),
+             pystray.MenuItem('Abrir server.cfg', open_cfg)]
+    if backup_now:
+        items.append(pystray.MenuItem('Crear copia de seguridad', do_backup))
+    items.append(pystray.Menu.SEPARATOR)
+    if restart:
+        items.append(pystray.MenuItem('Reiniciar servicio', do_restart))
+    items.append(pystray.MenuItem('Detener servidor', stop))
+    menu = pystray.Menu(*items)
     icon = pystray.Icon('marchan2-servidor', image, 'Marchan2 Servidor · ' + label(), menu)
 
     def watch():

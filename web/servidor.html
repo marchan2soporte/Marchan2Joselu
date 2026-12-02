@@ -1,39 +1,54 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Marchan2 · Servidor</title>
 <style>
-:root{--bg:#0b1416;--card:#13201f;--line:#26393a;--ink:#e6efee;--muted:#8ea3a2;--green:#22a77a;--mint:#b6ef5c;font-family:"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
-body{margin:0;padding:24px;background:var(--bg)}h1{margin:0;font-size:26px}h1 span{color:var(--mint)}small,.muted{color:var(--muted)}
-.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}.live{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:#22a77a22;color:var(--green);font-weight:700}
-.live i{width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px #22a77a33}.off{background:#d0533f22;color:#ff7a6b}.off i{background:#ff7a6b}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
-.card h2{margin:0 0 10px;font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}.url{font-size:20px;font-weight:800;word-break:break-all;color:#fff}
-.code{font-size:44px;font-weight:800;letter-spacing:8px;color:var(--mint);font-variant-numeric:tabular-nums}
+:root{--bg:#0b1416;--card:#13201f;--line:#26393a;--ink:#e6efee;--muted:#8ea3a2;--green:#22a77a;--mint:#b6ef5c;--red:#ff7a6b;font-family:"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;padding:22px;background:var(--bg)}h1{margin:0;font-size:26px}h1 span{color:var(--mint)}small,.muted{color:var(--muted)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px;flex-wrap:wrap}.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.live{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:#22a77a22;color:var(--green);font-weight:700}
+.live i{width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px #22a77a33}.off{background:#d0533f22;color:var(--red)}.off i{background:var(--red)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:10px;align-content:start}
+.card h2{margin:0;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}.url{font-size:19px;font-weight:800;word-break:break-all;color:#fff}
+.code{font-size:42px;font-weight:800;letter-spacing:8px;color:var(--mint);font-variant-numeric:tabular-nums}
 button{font:inherit;border:0;border-radius:12px;padding:10px 14px;font-weight:700;cursor:pointer;background:#ffffff14;color:var(--ink)}button:hover{background:#ffffff22}
-ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}li{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:#ffffff08}
-button.stop{background:#d0533f33;color:#ff9a8d}button.stop:hover{background:#d0533f55}
-.note{margin-top:14px;padding:12px 14px;border-radius:14px;background:#d4a72c22;color:#f2cf73;font-size:13px;line-height:1.5}
+button.primary{background:var(--green);color:#04140e}button.warn{background:#d0533f33;color:#ff9a8d}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}li{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:12px;background:#ffffff08;font-size:13px}
+input{font:inherit;width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:#0b1416;color:#fff}
+.pill{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:800;background:#ffffff14}.pill.ok{background:#22a77a33;color:var(--green)}.pill.bad{background:#d0533f33;color:#ff9a8d}.pill.prep{background:#d4a72c33;color:#f2cf73}
+.row{display:flex;gap:8px;flex-wrap:wrap}.msg{font-size:13px;min-height:18px}.msg.err{color:var(--red)}.msg.ok{color:var(--green)}
+.note{margin-top:14px;padding:12px 14px;border-radius:14px;background:#22a77a14;color:#cfe3dc;font-size:13px;line-height:1.5}
 </style></head><body>
-<div class="top"><div><small>MARCHAN2</small><h1>Servidor<span>.</span></h1></div><div style="display:flex;gap:10px;align-items:center"><span class="live" id="live"><i></i> Activo</span><button id="stop" class="stop">⏻ Detener servidor</button></div></div>
+<div class="top"><div><small>MARCHAN2</small><h1>Servidor<span>.</span></h1></div><div class="actions"><span class="live" id="live"><i></i> Activo</span><button id="restart">↻ Reiniciar servicio</button><button id="stop" class="warn">⏻ Detener</button></div></div>
 <div class="grid">
- <section class="card"><h2>Comandero móvil y TPV de otros equipos</h2><div class="url" id="url">…</div><p class="muted">Abre esta dirección en el navegador del móvil o configúrala en el server.cfg de otros equipos (<code>[cliente] servidor</code>).</p></section>
- <section class="card"><h2>Monitores de cocina</h2><div class="url" id="kds">…</div><ul id="monitors" style="margin-top:12px"></ul></section>
- <section class="card"><h2>Código de emparejamiento</h2><div class="code" id="code">······</div><p class="muted">Cada móvil o pantalla se empareja una sola vez.</p><button id="newcode">Cambiar código</button></section>
+ <section class="card"><h2>Comandero móvil y TPV de otros equipos</h2><div class="url" id="url">…</div><p class="muted">Ábrelo en el navegador del móvil o ponlo en el server.cfg de otros equipos (<code>[cliente] servidor</code>).</p></section>
+ <section class="card"><h2>Monitores de cocina</h2><div class="url" id="kds">…</div><ul id="monitors"></ul></section>
+ <section class="card"><h2>Código de emparejamiento</h2><div class="code" id="code">······</div><p class="muted">Cada móvil o pantalla se empareja una sola vez. En este equipo no hace falta.</p><div class="row"><button id="newcode">Cambiar código</button></div></section>
  <section class="card"><h2>Dispositivos emparejados</h2><ul id="devices"></ul></section>
- <section class="card"><h2>Configuración</h2><p class="muted" id="cfg"></p><button id="opencfg">Abrir server.cfg</button><p class="muted">Tras editarlo, cierra esta ventana y vuelve a abrir Marchan2 Servidor.</p></section>
+ <section class="card"><h2>Copias de seguridad</h2><ul id="backups"></ul><div class="row"><button class="primary" id="backup">💾 Crear copia ahora</button><button id="openbackups">Abrir carpeta</button></div><p class="muted" id="backupfolder"></p><p class="msg" id="backupmsg"></p></section>
+ <section class="card"><h2>Licencia</h2><div><span class="pill" id="licstate">…</span></div><p class="muted" id="licmsg"></p><div id="licform"><input id="lickey" placeholder="Pega aquí el código de licencia (M2L1.…)" autocomplete="off"><div class="row" style="margin-top:8px"><button class="primary" id="licgo">Activar licencia</button></div><p class="msg" id="licresult"></p></div></section>
+ <section class="card"><h2>Configuración</h2><p class="muted" id="cfg"></p><div class="row"><button id="opencfg">Abrir server.cfg</button></div><p class="muted">Tras editar server.cfg pulsa «Reiniciar servicio».</p></section>
 </div>
-<div class="note">El servidor funciona en segundo plano: puedes cerrar esta ventana y seguirá dando servicio a móviles y monitores. Se pone en marcha solo al abrir el TPV o la Administración en este equipo. Reserva una IP fija para este equipo en el router para que la dirección no cambie (si cambia, los móviles tendrán que volver a emparejarse). Usa solo la wifi privada del local.</div>
+<div class="note">El servidor funciona en segundo plano y tiene su icono junto a la hora: puedes cerrar esta ventana. Se pone en marcha solo al abrir el TPV o la Administración en este equipo. Reserva una IP fija para este equipo en el router para que la dirección no cambie.</div>
 <script>
+const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function load(){try{const r=await fetch('/api/server_status').then(r=>r.json());
- document.getElementById('url').textContent=r.url;document.getElementById('kds').textContent=r.url+'/cocina';
- document.getElementById('code').textContent=(r.code||'').replace(/(\d{3})(\d{3})/,'$1 $2');
- document.getElementById('live').className='live'+(r.running?'':' off');document.getElementById('live').innerHTML=r.running?'<i></i> Activo':'<i></i> Puerto ocupado';
- document.getElementById('devices').innerHTML=r.devices.filter(d=>!d.revoked).map(d=>`<li><b>📱 ${esc(d.name)}</b><small>${esc((d.last_seen||d.created).replace('T',' ').slice(0,16))}</small></li>`).join('')||'<li class="muted">Ninguno todavía</li>';
- document.getElementById('monitors').innerHTML=r.monitors.map(m=>`<li><b>🖥 ${esc(m.name)}</b><small>${esc(m.prep_types.join(', '))}</small></li>`).join('');
- document.getElementById('cfg').innerHTML=`Puerto <b>${r.cfg.port}</b> · escucha en <b>${esc(r.cfg.listen)}</b><br>${esc(r.config)}`}catch(e){document.getElementById('live').className='live off'}}
-async function post(a){await fetch('/api/'+a,{method:'POST',headers:{'Content-Type':'application/json','X-Marchan2-Token':TOKEN},body:'{}'});load()}
 let TOKEN='';fetch('/').then(r=>r.text()).then(t=>{TOKEN=(t.match(/marchan-token" content="([^"]+)/)||[])[1]||''});
-document.getElementById('stop').onclick=async()=>{if(!confirm('¿Detener el servidor? Los móviles y los monitores de cocina dejarán de funcionar hasta que vuelvas a abrir Marchan2.'))return;await post('server_stop');document.body.innerHTML='<div style="padding:40px;font-family:Segoe UI"><h1>Servidor detenido</h1><p style="color:#8ea3a2">Puedes cerrar esta ventana. Se volverá a iniciar al abrir el TPV, la Administración o Marchan2 Servidor.</p></div>'};
-document.getElementById('newcode').onclick=()=>post('server_new_code');document.getElementById('opencfg').onclick=()=>post('server_open_cfg');
+async function post(a,body={}){const r=await fetch('/api/'+a,{method:'POST',headers:{'Content-Type':'application/json','X-Marchan2-Token':TOKEN},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'No se pudo completar.');return d}
+const LIC={sin_sistema:['prep','EN PREPARACIÓN'],sin_licencia:['bad','SIN LICENCIA'],no_valida:['bad','NO VÁLIDA'],caducada:['bad','CADUCADA'],activa:['ok','ACTIVA']};
+async function load(){try{const r=await fetch('/api/server_status').then(r=>r.json());const x=await fetch('/api/server_extra').then(r=>r.json());
+ $('url').textContent=r.url;$('kds').textContent=r.url+'/cocina';$('code').textContent=(r.code||'').replace(/(\d{3})(\d{3})/,'$1 $2');
+ $('live').className='live'+(r.running?'':' off');$('live').innerHTML=r.running?'<i></i> Activo':'<i></i> Puerto ocupado';
+ $('devices').innerHTML=r.devices.filter(d=>!d.revoked).map(d=>`<li><b>📱 ${esc(d.name)}</b><small>${esc((d.last_seen||d.created).replace('T',' ').slice(0,16))}</small></li>`).join('')||'<li class="muted">Ninguno todavía</li>';
+ $('monitors').innerHTML=r.monitors.map(m=>`<li><b>🖥 ${esc(m.name)}</b><small>${esc(m.prep_types.join(', '))}</small></li>`).join('');
+ $('cfg').innerHTML=`Puerto <b>${r.cfg.port}</b> · escucha en <b>${esc(r.cfg.listen)}</b><br>${esc(r.config)}`;
+ $('backups').innerHTML=x.backups.map(b=>`<li><span>${new Date(b.created).toLocaleString('es-ES')}</span><small>${esc(b.reason)}</small></li>`).join('')||'<li class="muted">Aún no hay copias</li>';$('backupfolder').textContent='Carpeta: '+x.backup_folder;
+ const l=x.license,[cls,label]=LIC[l.state]||['','?'];$('licstate').className='pill '+cls;$('licstate').textContent=label+(l.days_left!=null?` · ${l.days_left} días`:'');
+ $('licmsg').textContent=l.license?`${l.license.cliente||''} ${l.license.nif?'· '+l.license.nif:''} · ${l.license.tipo||''} hasta ${l.license.hasta||''}`:l.message;$('licform').hidden=!l.configured}
+ catch(e){$('live').className='live off';$('live').innerHTML='<i></i> Sin respuesta'}}
+function stopped(text){document.body.innerHTML=`<div style="padding:40px"><h1>${text}</h1><p style="color:#8ea3a2">Puedes cerrar esta ventana. Se volverá a iniciar al abrir el TPV, la Administración o Marchan2 Servidor.</p></div>`}
+$('stop').onclick=async()=>{if(!confirm('¿Detener el servidor? Los móviles y los monitores de cocina dejarán de funcionar.'))return;await post('server_stop').catch(()=>{});stopped('Servidor detenido')};
+$('restart').onclick=async()=>{if(!confirm('¿Reiniciar el servicio? Los móviles y monitores se reconectan solos en unos segundos.'))return;await post('server_restart').catch(()=>{});document.body.innerHTML='<div style="padding:40px"><h1>Reiniciando…</h1><p style="color:#8ea3a2">El servidor se está reiniciando en segundo plano. Vuelve a abrir esta ventana desde el icono junto a la hora.</p></div>'};
+$('newcode').onclick=async()=>{await post('server_new_code');load()};$('opencfg').onclick=()=>post('server_open_cfg');$('openbackups').onclick=()=>post('server_open_backups');
+$('backup').onclick=async()=>{$('backupmsg').className='msg';$('backupmsg').textContent='Creando copia…';try{const r=await post('server_backup');$('backupmsg').className='msg ok';$('backupmsg').textContent='Copia creada: '+r.name;load()}catch(e){$('backupmsg').className='msg err';$('backupmsg').textContent=e.message}};
+$('licgo').onclick=async()=>{try{await post('server_license',{key:$('lickey').value});$('licresult').className='msg ok';$('licresult').textContent='Licencia activada';$('lickey').value='';load()}catch(e){$('licresult').className='msg err';$('licresult').textContent=e.message}};
 load();setInterval(load,5000);
 </script></body></html>

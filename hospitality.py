@@ -21,7 +21,9 @@ ALLERGENS = {
 SERVICE_TYPES = {'mesa': 'Mesa', 'barra': 'Barra', 'llevar': 'Para llevar', 'domicilio': 'Domicilio'}
 TPV_ACTIONS = {'order_guests', 'order_customer', 'order_service', 'ticket_discount', 'invite',
                'merge', 'clock', 'customer_save', 'bill_request'}
-ADMIN_ACTIONS = {'customer_save', 'customer_delete', 'product_extra', 'table_layout', 'prep_notes_save'}
+ADMIN_ACTIONS = {'customer_save', 'customer_delete', 'product_extra', 'table_layout', 'prep_notes_save', 'clock_admin'}
+# Acciones de comanda que exigen haber fichado la entrada (salvo administradores).
+CLOCK_REQUIRED = {'open', 'add', 'add_menu', 'send', 'march', 'quantity'}
 DEFAULT_PREP_NOTES = ['SIN CEBOLLA', 'SIN SAL', 'SIN GLUTEN', 'POCO HECHO', 'AL PUNTO', 'MUY HECHO', 'PARA COMPARTIR',
                       'SALSA APARTE', 'SIN HIELO', 'CON HIELO', 'URGENTE', 'PARA LLEVAR']
 
@@ -103,6 +105,7 @@ def extend_state(store, data, user_id):
         data['service_types'] = SERVICE_TYPES
         data['customers'] = customers(c)
         data['clock'] = clock_status(c, user_id)
+        data['clocks'] = {r['id']: clock_status(c, r['id']) for r in c.execute('SELECT id FROM users WHERE active=1').fetchall()}
         data['prep_notes'] = prep_notes(c)
         extra = {r['id']: r for r in c.execute('SELECT id, allergens, favorite FROM products')}
         for p in data.get('products', []):
@@ -175,6 +178,15 @@ def mutate(store, action, data, actor, app):
             else:
                 cid = c.execute('INSERT INTO customers(name,phone,email,tax_id,address,notes,allergens,vip,created) VALUES(?,?,?,?,?,?,?,?,?)', values + (NOW(),)).lastrowid
             return {'customer_id': cid}
+
+        if action == 'clock_admin':
+            uid, kind = int(data['user_id']), data.get('kind')
+            if kind not in ('in', 'out') or not c.execute('SELECT 1 FROM users WHERE id=? AND active=1', (uid,)).fetchone():
+                raise ValueError('Fichaje no válido.')
+            if (kind == 'in') == clock_status(c, uid)['working']:
+                raise ValueError('Ese usuario ya está en ese estado.')
+            c.execute('INSERT INTO time_clock(user_id, kind, created) VALUES(?,?,?)', (uid, kind, NOW()))
+            return clock_status(c, uid)
 
         if action == 'prep_notes_save':
             notes = data.get('notes')

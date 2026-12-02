@@ -34,3 +34,10 @@ handleClick=async function(b){if(b.dataset.prepEdit){prepTypeForm(state.prep_typ
   if(b.dataset.prepDel){const t=state.prep_types.find(t=>t.id===Number(b.dataset.prepDel));if(confirm('¿Eliminar el tipo '+t.name+'?'))await change('prep_type_delete',{id:t.id},'Tipo eliminado');return true}
   if(b.dataset.monEdit){monitorForm(state.kitchen_monitors.find(m=>m.id===Number(b.dataset.monEdit)));return true}
   return kdsAdminClick(b)};
+
+/* ---------- Usuarios: fichaje de entrada y salida ---------- */
+const clockRenderView=renderView;
+renderView=function(){clockRenderView();if(view!=='users'||!state?.clocks)return;
+  const users=(state.users||[]).filter(u=>u.active);
+  $('#main').insertAdjacentHTML('beforeend',`<section class="panel clock-admin"><div class="section-title"><div><h2>Fichaje del equipo</h2><p>Quien no es administrador tiene que fichar la entrada para comandar en el TPV. Cada usuario ficha desde su nombre (arriba a la derecha del TPV); aquí puedes corregir un fichaje olvidado. El informe «Control horario» muestra las horas.</p></div></div><table class="admin-table"><thead><tr><th>Usuario</th><th>Perfil</th><th>Estado</th><th>Desde</th><th></th></tr></thead><tbody>${users.map(u=>{const c=state.clocks[u.id]||{};return `<tr><td><strong>${esc(u.name)}</strong></td><td>${u.role==='admin'?'Administrador':'Equipo'}</td><td><span class="status-pill ${c.working?'ready':'planned'}">${c.working?'EN TURNO':'FUERA'}</span></td><td>${c.working&&c.since?esc(c.since.replace('T',' ').slice(0,16)):'—'}</td><td class="row-actions"><button class="button ${c.working?'danger':'primary'}" data-clock-user="${u.id}" data-clock-kind="${c.working?'out':'in'}">${c.working?'Fichar salida':'Fichar entrada'}</button></td></tr>`}).join('')}</tbody></table></section>`);
+  document.querySelectorAll('[data-clock-user]').forEach(b=>b.onclick=async()=>{await change('clock_admin',{user_id:Number(b.dataset.clockUser),kind:b.dataset.clockKind},b.dataset.clockKind==='in'?'Entrada registrada':'Salida registrada')})};

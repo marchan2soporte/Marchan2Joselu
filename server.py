@@ -23,6 +23,7 @@ import verifactu
 import comandero
 import kitchen
 import server_config
+import licencia
 import json
 import os
 from pathlib import Path
@@ -85,7 +86,8 @@ def main(default_app='tpv'):
     sessions={};attempts={};guard=threading.Lock()
 
     comandero.initialize(store)
-    lan={'port':None}
+    lan={'port':None,'server':None}
+    control={'restart':False}
     if args.servidor:
         current=comandero.status(store)
         comandero.configure(store,{'enabled':True,'port':server_config.read(folder)['port'],'allow_pay':current['allow_pay']})
@@ -125,6 +127,8 @@ def main(default_app='tpv'):
                 if path=='/logo.png':return self.reply(200,(assets/'logo.png').read_bytes(),'image/png')
                 if path=='/api/server_ping' and args.servidor and not self.lan:
                     return self.reply(200,{'ok':True,'pid':os.getpid(),'lan_port':lan['port']})
+                if path=='/api/server_extra' and args.servidor and not self.lan:
+                    return self.reply(200,{'backups':backup.listing(store)[:8],'backup_folder':backup.config(store)['effective_folder'],'license':licencia.status(store)})
                 if path=='/servidor' and args.servidor and not self.lan:
                     return self.reply(200,(assets/'servidor.html').read_bytes(),'text/html; charset=utf-8')
                 if path=='/api/server_status' and args.servidor and not self.lan:
@@ -147,7 +151,7 @@ def main(default_app='tpv'):
                 if path=='/api/access':
                     users=store.users()
                     if args.app=='admin':users=[u for u in users if u['role']=='admin']
-                    return self.reply(200,dict(app=args.app,users=users,user=self.user(),version='0.29'))
+                    return self.reply(200,dict(app=args.app,users=users,user=self.user(),version='0.30'))
                 user=self.user()
                 if not user:return self.reply(401,{'error':'Selecciona tu usuario e introduce el PIN.'})
                 if path=='/api/comandero':
@@ -261,8 +265,15 @@ def main(default_app='tpv'):
                 size=int(self.headers.get('Content-Length','0'))
                 if size<1 or size>1_000_000:raise ValueError('Petición demasiado grande o vacía.')
                 data=json.loads(self.rfile.read(size));action=self.path.removeprefix('/api/')
-                if action in ('server_open_cfg','server_new_code','server_stop') and args.servidor and not self.lan:
+                if action in ('server_open_cfg','server_new_code','server_stop','server_restart','server_backup','server_open_backups','server_license') and args.servidor and not self.lan:
                     if action=='server_new_code':return self.reply(200,comandero.new_code(store))
+                    if action=='server_backup':return self.reply(200,backup.create(store,'manual'))
+                    if action=='server_open_backups':os.startfile(backup.config(store)['effective_folder']);return self.reply(200,{'ok':True})
+                    if action=='server_license':
+                        try:return self.reply(200,licencia.activate(store,data.get('key','')))
+                        except ValueError as error:return self.reply(400,{'error':str(error)})
+                    if action=='server_restart':
+                        control['restart']=True;self.reply(200,{'ok':True});threading.Thread(target=self.server.shutdown,daemon=True).start();return
                     if action=='server_stop':
                         self.reply(200,{'ok':True});threading.Thread(target=self.server.shutdown,daemon=True).start();return
                     os.startfile(str(server_config.path(folder)));return self.reply(200,{'ok':True})
@@ -288,6 +299,9 @@ def main(default_app='tpv'):
                     return self.reply(200,{'ok':True})
                 user=self.user()
                 if not user:return self.reply(401,{'error':'La sesión ha terminado. Entra con tu usuario.'})
+                if args.app=='tpv' and action in hospitality.CLOCK_REQUIRED and user['role']!='admin':
+                    with store.db() as c:working=hospitality.clock_status(c,user['id'])['working']
+                    if not working:return self.reply(403,{'error':'Ficha la entrada para poder comandar: toca tu usuario (arriba a la derecha) → Fichar entrada.','clock_required':True})
                 if action in kitchen.ADMIN_ACTIONS:
                     if args.app!='admin' or user['role']!='admin':return self.reply(403,{'error':'Solo Administración.'})
                     return self.reply(200,kitchen.mutate(store,action,data,user['id']))
@@ -471,7 +485,7 @@ def main(default_app='tpv'):
     if network_port:
         try:
             lan_server=ThreadingHTTPServer((server_config.listen_host(folder,args),network_port),LanHandler)
-            lan['port']=lan_server.server_port
+            lan['port']=lan_server.server_port;lan['server']=lan_server
             threading.Thread(target=lan_server.serve_forever,daemon=True).start()
             print('Red local · '+comandero.status(store,lan['port'])['url'],flush=True)
         except OSError as error:
@@ -487,18 +501,26 @@ def main(default_app='tpv'):
             if desktop.run(server,url+('/servidor' if args.servidor else ''),title,folder/'webview',fullscreen=args.fullscreen,log=folder/'desktop.log'):
                 server.server_close();return
         except Exception:pass
+    def finish_server():
+        # Cierra la red y, si se pidió «Reiniciar servicio», arranca un servidor nuevo en segundo plano.
+        if lan['server']:
+            lan['server'].shutdown();lan['server'].server_close()
+        if control['restart']:
+            server_config.session_file(folder).unlink(missing_ok=True)
+            server_config.start_background(folder)
     if args.servidor and args.segundo_plano and not os.environ.get('MARCHAN2_SIN_ICONO'):
         # Icono junto a la hora mientras el servidor está en marcha.
         import tray
         worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
         label=lambda:comandero.status(store,lan['port'])['url'].removeprefix('http://')
-        if tray.run(folder,assets/'logo.png',label,server_config.path(folder),server.shutdown,worker):
-            worker.join(timeout=10);server.server_close();return
-        worker.join();server.server_close();return
+        restart=lambda:(control.__setitem__('restart',True),server.shutdown())
+        if not tray.run(folder,assets/'logo.png',label,server_config.path(folder),server.shutdown,worker,backup_now=lambda:backup.create(store,'manual'),restart=restart):worker.join()
+        worker.join(timeout=10);server.server_close();finish_server();return
     if not args.no_browser:webbrowser.open(url)
     try:server.serve_forever()
     except KeyboardInterrupt:pass
     finally:server.server_close()
+    if args.servidor:finish_server()
 
 
 if __name__=='__main__':main()
